@@ -1,0 +1,3 @@
+USER: charles
+SHELL: /usr/bin/fish
+GROUPS: charles sys wheel wireshark docker libvirt seat i2c rfkill video kvm input

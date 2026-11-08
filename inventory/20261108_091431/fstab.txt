@@ -1,0 +1,12 @@
+# /etc/fstab: static file system information.
+#
+# Use 'blkid' to print the universally unique identifier for a device; this may
+# be used with UUID= as a more robust way to name devices that works even if
+# disks are added and removed. See fstab(5).
+#
+# <file system>             <mount point>  <type>  <options>  <dump>  <pass>
+UUID=C62E-6ADD                                /boot/efi                          vfat    fmask=0137,dmask=0027                    0 2 
+UUID=ea75d1e6-af7b-4bbc-9f3f-999a84e3d858     /                                  ext4    noatime                                  0 1 
+tmpfs                                         /tmp                               tmpfs   noatime,mode=1777                        0 0 
+/swapfile                                     none                               swap    defaults                                 0 0 
+/dev/disk/by-id/usb-ChipsBnk_Flash_Disk-0:0   /mnt/usb-ChipsBnk_Flash_Disk-0:0   auto    nosuid,nodev,nofail,noauto,x-gvfs-show   0 0 

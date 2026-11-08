@@ -1,0 +1,22 @@
+[options]
+DisableDownloadTimeout
+HoldPkg     = pacman glibc dracut kernel-install-for-dracut eos-dracut
+Architecture = auto
+Color
+ILoveCandy
+VerbosePkgLists
+ParallelDownloads = 5
+DownloadUser = alpm
+SigLevel    = Required DatabaseOptional
+LocalFileSigLevel = Optional
+[endeavouros]
+SigLevel = PackageRequired
+Include = /etc/pacman.d/endeavouros-mirrorlist
+[core]
+Include = /etc/pacman.d/mirrorlist
+[extra]
+Include = /etc/pacman.d/mirrorlist
+[multilib]
+Include = /etc/pacman.d/mirrorlist
+[blackarch]
+Include = /etc/pacman.d/blackarch-mirrorlist

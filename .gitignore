@@ -1,0 +1,25 @@
+# Ignorer les fichiers temporaires et sauvegardes brutes
+*.tar.gz
+*.zip
+*.iso
+*.img
+
+# Ignorer strictement les clés privées et secrets accidentels
+*.gpg
+*.asc
+*.key
+id_rsa*
+id_ed25519*
+rclone.conf
+.env
+.env.*
+
+# Tests de restauration
+/tmp/
+restore_verification/
+
+# Fichiers système et caches
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

@@ -1,0 +1,8 @@
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 003 Device 003: ID 0408:5425 Quanta Computer, Inc. HP Wide Vision HD Camera
+Bus 003 Device 004: ID 8087:0026 Intel Corp. AX201 Bluetooth
+Bus 003 Device 011: ID 5917:13fd tigo     SSD 1TB         
+Bus 003 Device 012: ID 30fa:0300  USB Optical Mouse 
+Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub

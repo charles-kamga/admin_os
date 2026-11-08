@@ -1,0 +1,67 @@
+System:
+  Kernel: 6.18.57-1-lts arch: x86_64 bits: 64
+  Desktop: Hyprland v: 0.56.2 Distro: EndeavourOS
+Machine:
+  Type: Laptop System: HP product: OMEN by HP Laptop 16-b0xxx v: N/A
+    serial: <superuser required>
+  Mobo: HP model: 88F5 v: 86.43 serial: <superuser required> Firmware: UEFI
+    vendor: AMI v: F.43 date: 01/31/2023
+Battery:
+  ID-1: BAT0 charge: 59.3 Wh (100%) condition: 59.3/70.1 Wh (84.6%)
+CPU:
+  Info: 6-core model: 11th Gen Intel Core i5-11400H bits: 64 type: MT MCP
+    cache: L2: 7.5 MiB
+  Speed (MHz): avg: 3882 min/max: 800/4500 cores: 1: 3882 2: 3882 3: 3882
+    4: 3882 5: 3882 6: 3882 7: 3882 8: 3882 9: 3882 10: 3882 11: 3882 12: 3882
+Graphics:
+  Device-1: Intel TigerLake-H GT1 [UHD Graphics] driver: i915 v: kernel
+  Device-2: NVIDIA GA107M [GeForce RTX 3050 Ti Mobile] driver: nvidia
+    v: 615.78.08
+  Device-3: Quanta HP Wide Vision HD Camera driver: uvcvideo type: USB
+  Display: wayland server: X.org v: 1.21.1.25 with: Xwayland v: 24.1.14
+    compositor: Hyprland v: 0.56.2 driver: X: loaded: modesetting,nvidia
+    dri: iris gpu: i915 resolution: 1920x1080~60Hz
+  API: EGL v: 1.5 drivers: iris,nvidia,swrast
+    platforms: gbm,wayland,x11,surfaceless,device
+  API: OpenGL v: 4.6.0 compat-v: 4.6 vendor: intel mesa v: 26.2.4-arch1.1
+    renderer: Mesa Intel UHD Graphics (TGL GT1)
+  API: Vulkan v: 1.4.363 drivers: intel,nvidia surfaces: N/A
+  Info: Tools: api: clinfo, eglinfo, glxinfo, vulkaninfo
+    de: kscreen-console,kscreen-doctor gpu: nvidia-smi wl: wayland-info
+    x11: xdpyinfo, xprop, xrandr
+Audio:
+  Device-1: Intel 500 Series Family HD Audio driver: sof-audio-pci-intel-tgl
+  Device-2: NVIDIA GA107 High Definition Audio driver: snd_hda_intel
+  API: ALSA v: k6.18.57-1-lts status: kernel-api
+  Server-1: PipeWire v: 1.6.9 status: active
+Network:
+  Device-1: Intel 500 Series Family CNVi Wi-Fi driver: iwlwifi
+  IF: wlan0 state: up mac: <filter>
+  Device-2: Realtek RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet
+    driver: r8169
+  IF: eno1 state: down mac: <filter>
+  IF-ID-1: docker0 state: down mac: <filter>
+  IF-ID-2: virbr0 state: down mac: <filter>
+Bluetooth:
+  Device-1: Intel AX201 Bluetooth driver: btusb type: USB
+  Report: btmgmt ID: hci0 state: up address: <filter> bt-v: 5.2
+RAID:
+  Hardware-1: Intel Volume Management Device NVMe RAID Controller driver: vmd
+Drives:
+  Local Storage: total: 715.41 GiB used: 588.62 GiB (82.3%)
+  ID-1: /dev/nvme0n1 vendor: Micron model: MTFDKBA512TFH-1BC1AABHA
+    size: 476.94 GiB
+  ID-2: /dev/nvme1n1 vendor: KIOXIA model: N/A size: 238.47 GiB
+Partition:
+  ID-1: / size: 294.13 GiB used: 225.84 GiB (76.8%) fs: ext4
+    dev: /dev/nvme0n1p6
+  ID-2: /boot/efi size: 96 MiB used: 321 KiB (0.3%) fs: vfat
+    dev: /dev/nvme0n1p1
+Swap:
+  ID-1: swap-1 type: file size: 8 GiB used: 36 KiB (0.0%) file: /swapfile
+Sensors:
+  System Temperatures: cpu: N/A mobo: N/A
+  Fan Speeds (rpm): cpu: 2607 fan-2: 2487
+Info:
+  Memory: total: 24 GiB note: est. available: 23.11 GiB used: 5.5 GiB (23.8%)
+  Processes: 323 Uptime: 7h 49m Shell: Bash inxi: 3.3.41

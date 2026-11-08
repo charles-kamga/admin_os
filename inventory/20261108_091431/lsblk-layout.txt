@@ -1,0 +1,10 @@
+NAME          SIZE FSTYPE LABEL       UUID                                 PARTUUID                             MOUNTPOINTS
+nvme1n1     238.5G                                                                                              
+├─nvme1n1p1   200M vfat               38B6-6415                            b5b37daf-b785-4971-a6d2-e3a3c31f2f04 
+├─nvme1n1p2    16M                                                         6324547d-6125-4019-94ee-9ac0514ae7de 
+├─nvme1n1p3 237.4G ntfs               E876B6B176B6803C                     763e300a-b499-49bf-bdae-6cbd08000131 /run/media/charles/E876B6B176B6803C
+└─nvme1n1p4   904M ntfs               6AAC87EBAC87AFDD                     bd3573cf-c6e7-4a74-9e08-47af74ea0118 
+nvme0n1     476.9G                                                                                              
+├─nvme0n1p1   100M vfat               C62E-6ADD                            ed81c200-4f9d-414b-9a92-ef491937f14b /boot/efi
+├─nvme0n1p2 176.9G ntfs   Games       1AC306CF6F555EAF                     772718cc-bd86-4e1c-bbc5-dd127b0ae5bc /run/media/charles/Games
+└─nvme0n1p6 299.9G ext4   endeavouros ea75d1e6-af7b-4bbc-9f3f-999a84e3d858 5f15317a-ba22-4bb5-9077-69fdc7149d63 /

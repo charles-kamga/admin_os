@@ -1,0 +1,6 @@
+6.0G	/home/charles/Projects
+3.3G	/home/charles/Documents
+102M	/home/charles/Images
+1.3G	/home/charles/Vidéos
+3.5G	/home/charles/Musique
+11G	/home/charles/Téléchargements

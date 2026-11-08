@@ -1,0 +1,11 @@
+NEXT                          LEFT LAST                           PASSED UNIT                             ACTIVATES
+Sun 2026-11-08 20:07:46 WAT    10h Sat 2026-11-07 13:33:41 WAT         - man-db.timer                     man-db.service
+Mon 2026-11-09 00:00:00 WAT    14h Mon 2026-11-02 06:15:39 WAT         - paccache.timer                   paccache.service
+Mon 2026-11-09 00:00:00 WAT    14h Sun 2026-11-08 01:25:09 WAT 56min ago shadow.timer                     shadow.service
+Mon 2026-11-09 00:07:28 WAT    14h Sun 2026-11-08 08:52:05 WAT 22min ago logrotate.timer                  logrotate.service
+Mon 2026-11-09 00:19:29 WAT    15h Sun 2026-11-08 08:39:54 WAT 34min ago plocate-updatedb.timer           plocate-updatedb.service
+Mon 2026-11-09 01:35:24 WAT    16h Mon 2026-11-02 06:15:39 WAT         - fstrim.timer                     fstrim.service
+Mon 2026-11-09 08:33:04 WAT    23h Sun 2026-11-08 01:40:11 WAT 41min ago systemd-tmpfiles-clean.timer     systemd-tmpfiles-clean.service
+Sat 2026-11-14 02:48:12 WAT 5 days Wed 2026-11-04 14:25:41 WAT         - archlinux-keyring-wkd-sync.timer archlinux-keyring-wkd-sync.service
+
+8 timers listed.

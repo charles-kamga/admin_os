@@ -1,0 +1,16 @@
+{
+  "safety-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/safety-gate.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
