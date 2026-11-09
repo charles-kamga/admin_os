@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""
+qr-generator - Générateur de codes QR moderne pour Hyprland / Wayland.
+Permet de générer des codes QR dynamiquement depuis le presse-papier
+ou depuis un espace de saisie interactif avec aperçu en temps réel.
+"""
+
+import sys
+import os
+import argparse
+import subprocess
+from datetime import datetime
+
+def get_clipboard_text():
+    """Récupère le texte depuis le presse-papier Wayland."""
+    try:
+        res = subprocess.run(
+            ["wl-paste", "--no-newline"],
+            capture_output=True,
+            text=True,
+            timeout=1
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+def generate_qr_bytes(text, scale=8, margin=2):
+    """Génère une image PNG de code QR via qrencode et renvoie les octets bruts."""
+    if not text:
+        return None
+    try:
+        res = subprocess.run(
+            ["qrencode", "-s", str(scale), "-m", str(margin), "-o", "-", "--", text],
+            capture_output=True,
+            check=True
+        )
+        return res.stdout
+    except subprocess.CalledProcessError as e:
+        print(f"Erreur qrencode: {e}", file=sys.stderr)
+        return None
+
+def copy_image_to_clipboard(png_bytes):
+    """Copie une image PNG dans le presse-papier Wayland."""
+    if not png_bytes:
+        return False
+    try:
+        proc = subprocess.Popen(
+            ["wl-copy", "--type", "image/png"],
+            stdin=subprocess.PIPE
+        )
+        proc.communicate(input=png_bytes)
+        return proc.returncode == 0
+    except Exception as e:
+        print(f"Erreur wl-copy: {e}", file=sys.stderr)
+        return False
+
+def send_notification(title, message, icon="preferences-system-search"):
+    """Envoie une notification système via notify-send."""
+    try:
+        subprocess.Popen(
+            ["notify-send", "-a", "QR Generator", "-i", icon, title, message, "-t", "4000"]
+        )
+    except Exception:
+        pass
+
+def launch_cli_clip():
+    """Mode CLI sans interface : lit le presse-papier, génère le QR et le copie en image."""
+    clip_text = get_clipboard_text()
+    if not clip_text:
+        send_notification("Générateur QR", "Aucun texte trouvé dans le presse-papier !", "dialog-warning")
+        print("Erreur : Aucun texte trouvé dans le presse-papier.", file=sys.stderr)
+        sys.exit(1)
+
+    png_bytes = generate_qr_bytes(clip_text)
+    if png_bytes and copy_image_to_clipboard(png_bytes):
+        preview = clip_text[:40] + ("..." if len(clip_text) > 40 else "")
+        send_notification(
+            "Code QR généré !",
+            f"Image copiée dans le presse-papier ({preview})",
+            "emblem-default"
+        )
+        print("Image du code QR copiée dans le presse-papier avec succès.")
+    else:
+        send_notification("Générateur QR", "Échec de génération du code QR", "dialog-error")
+        sys.exit(1)
+
+def launch_gui(initial_text=""):
+    """Lance l'interface graphique interactive PyQt6."""
+    from PyQt6.QtWidgets import (
+        QApplication, QWidget, QVBoxLayout, QHBoxLayout,
+        QLabel, QPlainTextEdit, QPushButton, QFileDialog, QFrame
+    )
+    from PyQt6.QtGui import QPixmap, QImage, QFont, QKeySequence, QShortcut
+    from PyQt6.QtCore import Qt, QTimer
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("qr-generator")
+    app.setDesktopFileName("qr-generator")
+
+    # Si aucun texte n'est passé en paramètre, tenter de pré-remplir avec le presse-papier
+    if not initial_text:
+        initial_text = get_clipboard_text()
+
+    class QRGeneratorWindow(QWidget):
+        def __init__(self, start_text=""):
+            super().__init__()
+            self.current_png_bytes = None
+            self.init_ui(start_text)
+
+        def init_ui(self, start_text):
+            self.setObjectName("qr-generator")
+            self.setWindowTitle("Générateur de Code QR")
+            self.setMinimumSize(440, 560)
+            self.resize(460, 580)
+
+            # Style sombre moderne Catppuccin / Serpantinum
+            self.setStyleSheet("""
+                QWidget#qr-generator {
+                    background-color: #181825;
+                    color: #cdd6f4;
+                    font-family: 'Inter', 'JetBrains Mono', 'Noto Sans', sans-serif;
+                }
+                QLabel {
+                    color: #cdd6f4;
+                }
+                QPlainTextEdit {
+                    background-color: #1e1e2e;
+                    border: 1px solid #313244;
+                    border-radius: 8px;
+                    padding: 8px;
+                    color: #cdd6f4;
+                    font-size: 13px;
+                    selection-background-color: #45475a;
+                }
+                QPlainTextEdit:focus {
+                    border: 1.5px solid #89b4fa;
+                }
+                QPushButton {
+                    background-color: #313244;
+                    color: #cdd6f4;
+                    border: 1px solid #45475a;
+                    border-radius: 8px;
+                    padding: 8px 14px;
+                    font-size: 13px;
+                    font-weight: 500;
+                }
+                QPushButton:hover {
+                    background-color: #45475a;
+                    color: #ffffff;
+                }
+                QPushButton:pressed {
+                    background-color: #585b70;
+                }
+                QPushButton#btnPrimary {
+                    background-color: #89b4fa;
+                    color: #11111b;
+                    border: none;
+                    font-weight: bold;
+                }
+                QPushButton#btnPrimary:hover {
+                    background-color: #b4befe;
+                }
+                QPushButton#btnPrimary:pressed {
+                    background-color: #74c7ec;
+                }
+                QFrame#qrCard {
+                    background-color: #ffffff;
+                    border-radius: 12px;
+                    border: 1px solid #cdd6f4;
+                }
+            """)
+
+            main_layout = QVBoxLayout(self)
+            main_layout.setContentsMargins(20, 20, 20, 20)
+            main_layout.setSpacing(14)
+
+            # En-tête
+            header_layout = QHBoxLayout()
+            title_label = QLabel("⚡ Générateur de Code QR")
+            title_font = QFont()
+            title_font.setPointSize(14)
+            title_font.setBold(True)
+            title_label.setFont(title_font)
+            title_label.setStyleSheet("color: #89b4fa;")
+
+            esc_hint = QLabel("Échap pour quitter")
+            esc_hint.setStyleSheet("color: #6c7086; font-size: 11px;")
+
+            header_layout.addWidget(title_label)
+            header_layout.addStretch()
+            header_layout.addWidget(esc_hint)
+            main_layout.addLayout(header_layout)
+
+            # Zone de saisie
+            self.text_edit = QPlainTextEdit()
+            self.text_edit.setPlaceholderText("Collez ou saisissez votre texte, lien ou données ici...")
+            self.text_edit.setMaximumHeight(85)
+            self.text_edit.textChanged.connect(self.on_text_changed)
+            main_layout.addWidget(self.text_edit)
+
+            # Barre d'actions d'édition
+            edit_actions_layout = QHBoxLayout()
+            self.char_count_label = QLabel("0 caractère")
+            self.char_count_label.setStyleSheet("color: #a6adc8; font-size: 11px;")
+
+            btn_paste = QPushButton("📑 Coller")
+            btn_paste.setToolTip("Coller le contenu actuel du presse-papier")
+            btn_paste.clicked.connect(self.paste_from_clipboard)
+
+            btn_clear = QPushButton("🧹 Effacer")
+            btn_clear.setToolTip("Effacer le texte")
+            btn_clear.clicked.connect(self.clear_text)
+
+            edit_actions_layout.addWidget(self.char_count_label)
+            edit_actions_layout.addStretch()
+            edit_actions_layout.addWidget(btn_paste)
+            edit_actions_layout.addWidget(btn_clear)
+            main_layout.addLayout(edit_actions_layout)
+
+            # Carte d'affichage du Code QR (Fond blanc pour contraste optimal)
+            self.qr_card = QFrame()
+            self.qr_card.setObjectName("qrCard")
+            self.qr_card.setMinimumSize(270, 270)
+            card_layout = QVBoxLayout(self.qr_card)
+            card_layout.setContentsMargins(12, 12, 12, 12)
+            card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            self.qr_label = QLabel()
+            self.qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.qr_label.setMinimumSize(250, 250)
+            card_layout.addWidget(self.qr_label)
+
+            main_layout.addWidget(self.qr_card, alignment=Qt.AlignmentFlag.AlignCenter)
+
+            # Boutons principaux en bas
+            bottom_layout = QHBoxLayout()
+            bottom_layout.setSpacing(10)
+
+            self.btn_copy = QPushButton("📋 Copier l'image")
+            self.btn_copy.setObjectName("btnPrimary")
+            self.btn_copy.setToolTip("Copier l'image du QR code dans le presse-papier (Ctrl+C / Entrée)")
+            self.btn_copy.clicked.connect(self.copy_qr_image)
+
+            self.btn_save = QPushButton("💾 Enregistrer")
+            self.btn_save.setToolTip("Enregistrer le QR code sous forme d'image PNG (Ctrl+S)")
+            self.btn_save.clicked.connect(self.save_qr_image)
+
+            self.btn_close = QPushButton("✕ Fermer")
+            self.btn_close.clicked.connect(self.close)
+
+            bottom_layout.addWidget(self.btn_copy, 3)
+            bottom_layout.addWidget(self.btn_save, 2)
+            bottom_layout.addWidget(self.btn_close, 1)
+            main_layout.addLayout(bottom_layout)
+
+            # Raccourcis clavier
+            QShortcut(QKeySequence("Escape"), self, self.close)
+            QShortcut(QKeySequence("Ctrl+S"), self, self.save_qr_image)
+            QShortcut(QKeySequence("Ctrl+Return"), self, self.copy_qr_image)
+            QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copy_qr_image)
+
+            # Initialisation avec le texte de départ
+            if start_text:
+                self.text_edit.setPlainText(start_text)
+                self.text_edit.selectAll()
+            else:
+                self.update_qr("")
+
+        def on_text_changed(self):
+            text = self.text_edit.toPlainText().strip()
+            count = len(text)
+            self.char_count_label.setText(f"{count} caractère{'s' if count > 1 else ''}")
+            self.update_qr(text)
+
+        def update_qr(self, text):
+            if not text:
+                self.current_png_bytes = None
+                self.qr_label.setText("<i>En attente de texte...</i>\n\nÉcrivez ou collez du contenu\npour afficher le QR code")
+                self.qr_label.setStyleSheet("color: #6c7086; font-size: 12px; text-align: center;")
+                self.btn_copy.setEnabled(False)
+                self.btn_save.setEnabled(False)
+                return
+
+            png_bytes = generate_qr_bytes(text)
+            if png_bytes:
+                self.current_png_bytes = png_bytes
+                pixmap = QPixmap()
+                pixmap.loadFromData(png_bytes, "PNG")
+                scaled = pixmap.scaled(
+                    250, 250,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation
+                )
+                self.qr_label.setPixmap(scaled)
+                self.qr_label.setStyleSheet("")
+                self.btn_copy.setEnabled(True)
+                self.btn_save.setEnabled(True)
+            else:
+                self.current_png_bytes = None
+                self.qr_label.setText("⚠️ Impossible de générer\nle code QR pour ce contenu")
+                self.qr_label.setStyleSheet("color: #f38ba8; font-size: 12px;")
+                self.btn_copy.setEnabled(False)
+                self.btn_save.setEnabled(False)
+
+        def paste_from_clipboard(self):
+            clip = get_clipboard_text()
+            if clip:
+                self.text_edit.setPlainText(clip)
+                self.text_edit.selectAll()
+                self.text_edit.setFocus()
+
+        def clear_text(self):
+            self.text_edit.clear()
+            self.text_edit.setFocus()
+
+        def copy_qr_image(self):
+            if not self.current_png_bytes:
+                return
+
+            # Copier via wl-copy (Wayland)
+            ok = copy_image_to_clipboard(self.current_png_bytes)
+
+            # Copier également via Qt Clipboard
+            try:
+                img = QImage()
+                img.loadFromData(self.current_png_bytes, "PNG")
+                QApplication.clipboard().setImage(img)
+                ok = True
+            except Exception:
+                pass
+
+            if ok:
+                original_text = self.btn_copy.text()
+                self.btn_copy.setText("✓ Copié dans le presse-papier !")
+                self.btn_copy.setStyleSheet("background-color: #a6e3a1; color: #11111b; font-weight: bold;")
+                send_notification("QR Code copié", "L'image du QR code a été copiée dans votre presse-papier.")
+                QTimer.singleShot(1800, lambda: self.reset_copy_btn(original_text))
+
+        def reset_copy_btn(self, original_text):
+            self.btn_copy.setText(original_text)
+            self.btn_copy.setStyleSheet("")
+
+        def save_qr_image(self):
+            if not self.current_png_bytes:
+                return
+
+            pictures_dir = os.path.expanduser("~/Pictures")
+            if not os.path.exists(pictures_dir):
+                pictures_dir = os.path.expanduser("~")
+
+            default_name = f"qrcode_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+            default_path = os.path.join(pictures_dir, default_name)
+
+            file_path, _ = QFileDialog.getSaveFileName(
+                self,
+                "Enregistrer le Code QR",
+                default_path,
+                "Images PNG (*.png)"
+            )
+
+            if file_path:
+                try:
+                    with open(file_path, "wb") as f:
+                        f.write(self.current_png_bytes)
+                    send_notification(
+                        "QR Code enregistré",
+                        f"Enregistré dans : {os.path.basename(file_path)}"
+                    )
+                except Exception as e:
+                    send_notification("Erreur d'enregistrement", str(e), "dialog-error")
+
+    win = QRGeneratorWindow(initial_text)
+    win.show()
+    sys.exit(app.exec())
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Générateur de Code QR pour Wayland / Hyprland",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Exemples :
+  qr-generator                      # Ouvre l'interface graphique (pré-remplie avec le presse-papier)
+  qr-generator "https://site.com"   # Ouvre l'interface avec ce lien
+  qr-generator --clip               # Mode CLI rapide : copie directement l'image du QR du presse-papier
+  qr-generator -o mon_qr.png "texte" # Enregistre directement le QR dans un fichier
+        """
+    )
+    parser.add_argument("text", nargs="?", default="", help="Texte ou URL à encoder")
+    parser.add_argument("-c", "--clip", action="store_true", help="Générer directement depuis le presse-papier sans interface")
+    parser.add_argument("-o", "--output", help="Enregistrer l'image du QR code directement dans un fichier PNG")
+    parser.add_argument("--copy", action="store_true", help="Copier l'image générée dans le presse-papier et quitter")
+    parser.add_argument("--gui", action="store_true", help="Forcer l'ouverture de l'interface graphique")
+
+    args = parser.parse_args()
+
+    # Si mode --clip direct
+    if args.clip:
+        launch_cli_clip()
+        return
+
+    # Si mode output fichier ou mode copy sans GUI
+    if (args.output or args.copy) and not args.gui:
+        target_text = args.text or get_clipboard_text()
+        if not target_text:
+            print("Erreur : Aucun texte fourni ni trouvé dans le presse-papier.", file=sys.stderr)
+            sys.exit(1)
+
+        png_bytes = generate_qr_bytes(target_text)
+        if not png_bytes:
+            print("Erreur : Échec de la génération du code QR.", file=sys.stderr)
+            sys.exit(1)
+
+        if args.output:
+            with open(args.output, "wb") as f:
+                f.write(png_bytes)
+            print(f"Code QR enregistré dans : {args.output}")
+
+        if args.copy:
+            if copy_image_to_clipboard(png_bytes):
+                print("Image du code QR copiée dans le presse-papier.")
+            else:
+                sys.exit(1)
+        return
+
+    # Par défaut : lancer l'interface graphique
+    launch_gui(args.text)
+
+if __name__ == "__main__":
+    main()
