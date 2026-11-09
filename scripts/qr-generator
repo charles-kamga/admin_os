@@ -1,16 +1,42 @@
 #!/usr/bin/env python3
 """
 qr-generator - Générateur de codes QR moderne pour Hyprland / Wayland.
-Permet de générer des codes QR dynamiquement depuis le presse-papier
-ou depuis un espace de saisie interactif avec aperçu en temps réel.
+Conçu selon les principes UI/UX Pro Max :
+- Design Bento Grid avec hiérarchie visuelle stricte
+- Zéro emoji structurel : icônes vectorielles SVG Lucide haute définition
+- Mode sombre étagé (Obsidian #0f1016, surfaces #161722, accents Indigo/Cyan)
+- Détection intelligente du contenu (URL, Wi-Fi, Email, Texte brut)
+- Toast inline non-bloquant sans layout shift
+- Contrôles clavier complets (Échap, Ctrl+C, Ctrl+S, Ctrl+Entrée)
+- Compatibilité Wayland intégrale (wl-copy, wl-paste, Qt Wayland)
 """
 
 import sys
 import os
 import argparse
 import subprocess
+import re
 from datetime import datetime
 
+# ==========================================
+# ICÔNES VECTORIELLES SVG (Style Lucide)
+# ==========================================
+SVG_ICONS = {
+    "qr": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>''',
+    "copy": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>''',
+    "download": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>''',
+    "paste": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>''',
+    "trash": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>''',
+    "check": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>''',
+    "globe": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>''',
+    "wifi": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></svg>''',
+    "mail": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>''',
+    "text": '''<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6.1H3"/><path d="M21 12.1H3"/><path d="M15.1 18H3"/></svg>'''
+}
+
+# ==========================================
+# UTILITAIRES SYSTÈME & WAYLAND
+# ==========================================
 def get_clipboard_text():
     """Récupère le texte depuis le presse-papier Wayland."""
     try:
@@ -65,220 +91,445 @@ def send_notification(title, message, icon="preferences-system-search"):
     except Exception:
         pass
 
+def detect_content_type(text):
+    """Analyse le contenu pour afficher un badge intelligent."""
+    t = text.strip()
+    if not t:
+        return ("none", "En attente", "#64748b")
+    if t.startswith("http://") or t.startswith("https://"):
+        return ("globe", "Lien Web", "#60a5fa")
+    if t.startswith("WIFI:"):
+        return ("wifi", "Réseau Wi-Fi", "#34d399")
+    if t.startswith("mailto:") or re.match(r"^[^@]+@[^@]+\.[^@]+$", t):
+        return ("mail", "Adresse E-mail", "#f472b6")
+    return ("text", "Texte brut", "#94a3b8")
+
+# ==========================================
+# CLI FAST MODE
+# ==========================================
 def launch_cli_clip():
     """Mode CLI sans interface : lit le presse-papier, génère le QR et le copie en image."""
     clip_text = get_clipboard_text()
     if not clip_text:
-        send_notification("Générateur QR", "Aucun texte trouvé dans le presse-papier !", "dialog-warning")
+        send_notification("Générateur QR", "Aucun texte trouvé dans le presse-papier.", "dialog-warning")
         print("Erreur : Aucun texte trouvé dans le presse-papier.", file=sys.stderr)
         sys.exit(1)
 
     png_bytes = generate_qr_bytes(clip_text)
     if png_bytes and copy_image_to_clipboard(png_bytes):
-        preview = clip_text[:40] + ("..." if len(clip_text) > 40 else "")
-        send_notification(
-            "Code QR généré !",
-            f"Image copiée dans le presse-papier ({preview})",
-            "emblem-default"
-        )
-        print("Image du code QR copiée dans le presse-papier avec succès.")
+        preview = clip_text[:35] + ("..." if len(clip_text) > 35 else "")
+        send_notification("Code QR copié", f"Image générée et copiée : {preview}", "emblem-default")
+        print("Image du code QR copiée dans le presse-papier.")
     else:
         send_notification("Générateur QR", "Échec de génération du code QR", "dialog-error")
         sys.exit(1)
 
+# ==========================================
+# INTERFACE GRAPHIQUE BENTO UI/UX PRO MAX
+# ==========================================
 def launch_gui(initial_text=""):
-    """Lance l'interface graphique interactive PyQt6."""
     from PyQt6.QtWidgets import (
         QApplication, QWidget, QVBoxLayout, QHBoxLayout,
-        QLabel, QPlainTextEdit, QPushButton, QFileDialog, QFrame
+        QLabel, QPlainTextEdit, QPushButton, QFileDialog, QFrame, QSizePolicy
     )
-    from PyQt6.QtGui import QPixmap, QImage, QFont, QKeySequence, QShortcut
-    from PyQt6.QtCore import Qt, QTimer
+    from PyQt6.QtGui import QPixmap, QImage, QIcon, QFont, QKeySequence, QShortcut, QPainter
+    from PyQt6.QtSvg import QSvgRenderer
+    from PyQt6.QtCore import Qt, QTimer, QByteArray, QSize
+
+    def create_svg_icon(name, color="#ffffff", size=18):
+        """Convertit un SVG Lucide en QIcon vectoriel à la couleur spécifiée."""
+        svg_xml = SVG_ICONS.get(name, "")
+        if not svg_xml:
+            return QIcon()
+        colored_svg = svg_xml.replace('stroke="currentColor"', f'stroke="{color}"')
+        renderer = QSvgRenderer(QByteArray(colored_svg.encode("utf-8")))
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        return QIcon(pixmap)
+
+    def create_svg_pixmap(name, color="#ffffff", size=32):
+        """Convertit un SVG Lucide en QPixmap."""
+        svg_xml = SVG_ICONS.get(name, "")
+        if not svg_xml:
+            return QPixmap()
+        colored_svg = svg_xml.replace('stroke="currentColor"', f'stroke="{color}"')
+        renderer = QSvgRenderer(QByteArray(colored_svg.encode("utf-8")))
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        return pixmap
 
     app = QApplication(sys.argv)
     app.setApplicationName("qr-generator")
     app.setDesktopFileName("qr-generator")
 
-    # Si aucun texte n'est passé en paramètre, tenter de pré-remplir avec le presse-papier
     if not initial_text:
         initial_text = get_clipboard_text()
 
-    class QRGeneratorWindow(QWidget):
+    class QRStudioWindow(QWidget):
         def __init__(self, start_text=""):
             super().__init__()
             self.current_png_bytes = None
             self.init_ui(start_text)
 
         def init_ui(self, start_text):
-            self.setObjectName("qr-generator")
-            self.setWindowTitle("Générateur de Code QR")
-            self.setMinimumSize(440, 560)
-            self.resize(460, 580)
+            self.setObjectName("qrStudioRoot")
+            self.setWindowTitle("Générateur QR Studio")
+            self.setMinimumSize(460, 620)
+            self.resize(470, 630)
 
-            # Style sombre moderne Catppuccin / Serpantinum
+            # Feuille de style globale Bento Dark
             self.setStyleSheet("""
-                QWidget#qr-generator {
-                    background-color: #181825;
-                    color: #cdd6f4;
-                    font-family: 'Inter', 'JetBrains Mono', 'Noto Sans', sans-serif;
+                QWidget#qrStudioRoot {
+                    background-color: #0f1016;
+                    color: #f1f5f9;
+                    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                 }
-                QLabel {
-                    color: #cdd6f4;
+                QFrame.bentoCard {
+                    background-color: #161722;
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    border-radius: 14px;
                 }
                 QPlainTextEdit {
-                    background-color: #1e1e2e;
-                    border: 1px solid #313244;
-                    border-radius: 8px;
-                    padding: 8px;
-                    color: #cdd6f4;
+                    background-color: #0d0e14;
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    border-radius: 10px;
+                    padding: 10px;
+                    color: #f8fafc;
                     font-size: 13px;
-                    selection-background-color: #45475a;
+                    line-height: 1.4;
+                    selection-background-color: #3730a3;
                 }
                 QPlainTextEdit:focus {
-                    border: 1.5px solid #89b4fa;
+                    border: 1.5px solid #6366f1;
                 }
-                QPushButton {
-                    background-color: #313244;
-                    color: #cdd6f4;
-                    border: 1px solid #45475a;
-                    border-radius: 8px;
-                    padding: 8px 14px;
+                QPushButton.btnPrimary {
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4f46e5, stop:1 #6366f1);
+                    color: #ffffff;
+                    border: 1px solid rgba(255, 255, 255, 0.15);
+                    border-radius: 10px;
+                    padding: 10px 18px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    text-align: center;
+                }
+                QPushButton.btnPrimary:hover {
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4338ca, stop:1 #4f46e5);
+                }
+                QPushButton.btnPrimary:pressed {
+                    background-color: #3730a3;
+                }
+                QPushButton.btnPrimary:disabled {
+                    background: #1f2130;
+                    color: #4b5563;
+                    border: 1px solid rgba(255, 255, 255, 0.04);
+                }
+                QPushButton.btnSecondary {
+                    background-color: #212333;
+                    color: #e2e8f0;
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    border-radius: 10px;
+                    padding: 10px 16px;
                     font-size: 13px;
                     font-weight: 500;
                 }
-                QPushButton:hover {
-                    background-color: #45475a;
+                QPushButton.btnSecondary:hover {
+                    background-color: #2a2d40;
                     color: #ffffff;
+                    border-color: rgba(255, 255, 255, 0.18);
                 }
-                QPushButton:pressed {
-                    background-color: #585b70;
+                QPushButton.btnSecondary:pressed {
+                    background-color: #1a1c29;
                 }
-                QPushButton#btnPrimary {
-                    background-color: #89b4fa;
-                    color: #11111b;
-                    border: none;
-                    font-weight: bold;
+                QPushButton.btnSecondary:disabled {
+                    background-color: #181924;
+                    color: #4b5563;
+                    border-color: rgba(255, 255, 255, 0.04);
                 }
-                QPushButton#btnPrimary:hover {
-                    background-color: #b4befe;
+                QPushButton.btnGhost {
+                    background-color: rgba(255, 255, 255, 0.04);
+                    color: #94a3b8;
+                    border: 1px solid rgba(255, 255, 255, 0.06);
+                    border-radius: 6px;
+                    padding: 4px 10px;
+                    font-size: 11px;
+                    font-weight: 500;
                 }
-                QPushButton#btnPrimary:pressed {
-                    background-color: #74c7ec;
-                }
-                QFrame#qrCard {
-                    background-color: #ffffff;
-                    border-radius: 12px;
-                    border: 1px solid #cdd6f4;
+                QPushButton.btnGhost:hover {
+                    background-color: rgba(255, 255, 255, 0.09);
+                    color: #f1f5f9;
+                    border-color: rgba(255, 255, 255, 0.12);
                 }
             """)
 
-            main_layout = QVBoxLayout(self)
-            main_layout.setContentsMargins(20, 20, 20, 20)
-            main_layout.setSpacing(14)
+            root_layout = QVBoxLayout(self)
+            root_layout.setContentsMargins(18, 18, 18, 18)
+            root_layout.setSpacing(12)
 
-            # En-tête
+            # ==========================================
+            # 1. EN-TÊTE BENTO
+            # ==========================================
             header_layout = QHBoxLayout()
-            title_label = QLabel("⚡ Générateur de Code QR")
-            title_font = QFont()
-            title_font.setPointSize(14)
-            title_font.setBold(True)
-            title_label.setFont(title_font)
-            title_label.setStyleSheet("color: #89b4fa;")
+            header_layout.setContentsMargins(2, 0, 2, 4)
 
-            esc_hint = QLabel("Échap pour quitter")
-            esc_hint.setStyleSheet("color: #6c7086; font-size: 11px;")
+            # Logo & Titre
+            logo_label = QLabel()
+            logo_pix = create_svg_pixmap("qr", "#6366f1", 24)
+            logo_label.setPixmap(logo_pix)
+            logo_label.setStyleSheet("""
+                background-color: rgba(99, 102, 241, 0.12);
+                border: 1px solid rgba(99, 102, 241, 0.25);
+                border-radius: 8px;
+                padding: 4px;
+            """)
 
-            header_layout.addWidget(title_label)
+            title_box = QVBoxLayout()
+            title_box.setSpacing(1)
+            title_text = QLabel("Générateur QR")
+            title_text.setStyleSheet("font-size: 15px; font-weight: 700; color: #f8fafc;")
+            subtitle_text = QLabel("Création & Exportation Rapide")
+            subtitle_text.setStyleSheet("font-size: 11px; color: #64748b; font-weight: 400;")
+            title_box.addWidget(title_text)
+            title_box.addWidget(subtitle_text)
+
+            header_layout.addWidget(logo_label)
+            header_layout.addSpacing(10)
+            header_layout.addLayout(title_box)
             header_layout.addStretch()
-            header_layout.addWidget(esc_hint)
-            main_layout.addLayout(header_layout)
 
-            # Zone de saisie
+            # Badge Échap
+            esc_badge = QLabel("Échap")
+            esc_badge.setStyleSheet("""
+                background-color: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                color: #94a3b8;
+                font-family: monospace;
+                font-size: 11px;
+                font-weight: 600;
+                border-radius: 6px;
+                padding: 4px 8px;
+            """)
+            esc_badge.setToolTip("Appuyez sur Échap pour fermer")
+            header_layout.addWidget(esc_badge)
+
+            root_layout.addLayout(header_layout)
+
+            # ==========================================
+            # 2. CARTE BENTO DE SAISIE
+            # ==========================================
+            input_card = QFrame()
+            input_card.setProperty("class", "bentoCard")
+            input_card_layout = QVBoxLayout(input_card)
+            input_card_layout.setContentsMargins(14, 12, 14, 12)
+            input_card_layout.setSpacing(8)
+
+            input_top_row = QHBoxLayout()
+            input_label = QLabel("CONTENU DE LA SOURCE")
+            input_label.setStyleSheet("font-size: 10px; font-weight: 700; letter-spacing: 0.5px; color: #94a3b8;")
+            input_top_row.addWidget(input_label)
+            input_top_row.addStretch()
+
+            # Actions Coller & Effacer (icônes vectorielles, zéro emoji)
+            self.btn_paste = QPushButton("Coller")
+            self.btn_paste.setProperty("class", "btnGhost")
+            self.btn_paste.setIcon(create_svg_icon("paste", "#94a3b8", 13))
+            self.btn_paste.setToolTip("Coller le contenu du presse-papier")
+            self.btn_paste.clicked.connect(self.paste_from_clipboard)
+
+            self.btn_clear = QPushButton("Effacer")
+            self.btn_clear.setProperty("class", "btnGhost")
+            self.btn_clear.setIcon(create_svg_icon("trash", "#94a3b8", 13))
+            self.btn_clear.setToolTip("Effacer le texte")
+            self.btn_clear.clicked.connect(self.clear_text)
+
+            input_top_row.addWidget(self.btn_paste)
+            input_top_row.addSpacing(4)
+            input_top_row.addWidget(self.btn_clear)
+            input_card_layout.addLayout(input_top_row)
+
+            # Zone de texte
             self.text_edit = QPlainTextEdit()
-            self.text_edit.setPlaceholderText("Collez ou saisissez votre texte, lien ou données ici...")
-            self.text_edit.setMaximumHeight(85)
+            self.text_edit.setPlaceholderText("Collez un lien, une configuration Wi-Fi ou saisissez du texte...")
+            self.text_edit.setMaximumHeight(74)
             self.text_edit.textChanged.connect(self.on_text_changed)
-            main_layout.addWidget(self.text_edit)
+            input_card_layout.addWidget(self.text_edit)
 
-            # Barre d'actions d'édition
-            edit_actions_layout = QHBoxLayout()
+            # Ligne de statut sous la saisie (Type détecté + Compteur)
+            meta_row = QHBoxLayout()
+            self.badge_type = QLabel("Texte")
+            self.badge_type.setStyleSheet("""
+                background-color: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                color: #94a3b8;
+                font-size: 11px;
+                font-weight: 500;
+                border-radius: 4px;
+                padding: 2px 8px;
+            """)
+
             self.char_count_label = QLabel("0 caractère")
-            self.char_count_label.setStyleSheet("color: #a6adc8; font-size: 11px;")
+            self.char_count_label.setStyleSheet("font-size: 11px; color: #64748b;")
 
-            btn_paste = QPushButton("📑 Coller")
-            btn_paste.setToolTip("Coller le contenu actuel du presse-papier")
-            btn_paste.clicked.connect(self.paste_from_clipboard)
+            meta_row.addWidget(self.badge_type)
+            meta_row.addSpacing(8)
+            meta_row.addWidget(self.char_count_label)
+            meta_row.addStretch()
+            input_card_layout.addLayout(meta_row)
 
-            btn_clear = QPushButton("🧹 Effacer")
-            btn_clear.setToolTip("Effacer le texte")
-            btn_clear.clicked.connect(self.clear_text)
+            root_layout.addWidget(input_card)
 
-            edit_actions_layout.addWidget(self.char_count_label)
-            edit_actions_layout.addStretch()
-            edit_actions_layout.addWidget(btn_paste)
-            edit_actions_layout.addWidget(btn_clear)
-            main_layout.addLayout(edit_actions_layout)
-
-            # Carte d'affichage du Code QR (Fond blanc pour contraste optimal)
+            # ==========================================
+            # 3. CARTE BENTO DE L'APERÇU QR
+            # ==========================================
             self.qr_card = QFrame()
-            self.qr_card.setObjectName("qrCard")
-            self.qr_card.setMinimumSize(270, 270)
-            card_layout = QVBoxLayout(self.qr_card)
-            card_layout.setContentsMargins(12, 12, 12, 12)
-            card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.qr_card.setProperty("class", "bentoCard")
+            qr_card_layout = QVBoxLayout(self.qr_card)
+            qr_card_layout.setContentsMargins(14, 16, 14, 14)
+            qr_card_layout.setSpacing(10)
+            qr_card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            self.qr_label = QLabel()
-            self.qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.qr_label.setMinimumSize(250, 250)
-            card_layout.addWidget(self.qr_label)
+            # Conteneur blanc pour contraste scanner optimal
+            self.white_frame = QFrame()
+            self.white_frame.setStyleSheet("""
+                background-color: #ffffff;
+                border-radius: 12px;
+                border: 1px solid rgba(255, 255, 255, 0.9);
+            """)
+            self.white_frame.setFixedSize(250, 250)
+            white_layout = QVBoxLayout(self.white_frame)
+            white_layout.setContentsMargins(10, 10, 10, 10)
+            white_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            main_layout.addWidget(self.qr_card, alignment=Qt.AlignmentFlag.AlignCenter)
+            self.qr_image_label = QLabel()
+            self.qr_image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.qr_image_label.setFixedSize(230, 230)
+            white_layout.addWidget(self.qr_image_label)
+            qr_card_layout.addWidget(self.white_frame, alignment=Qt.AlignmentFlag.AlignCenter)
 
-            # Boutons principaux en bas
+            # État vide (affiché quand aucun texte n'est saisi)
+            self.empty_frame = QFrame()
+            self.empty_frame.setFixedSize(250, 250)
+            self.empty_frame.setStyleSheet("""
+                background-color: rgba(255, 255, 255, 0.02);
+                border: 1.5px dashed rgba(255, 255, 255, 0.12);
+                border-radius: 12px;
+            """)
+            empty_layout = QVBoxLayout(self.empty_frame)
+            empty_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty_layout.setSpacing(8)
+
+            empty_icon = QLabel()
+            empty_icon.setPixmap(create_svg_pixmap("qr", "#475569", 40))
+            empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            empty_title = QLabel("En attente de texte")
+            empty_title.setStyleSheet("font-size: 13px; font-weight: 600; color: #94a3b8;")
+            empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            empty_subtitle = QLabel("Tapez ou collez du contenu\npour générer le code QR")
+            empty_subtitle.setStyleSheet("font-size: 11px; color: #475569; text-align: center;")
+            empty_subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            empty_layout.addWidget(empty_icon)
+            empty_layout.addWidget(empty_title)
+            empty_layout.addWidget(empty_subtitle)
+            qr_card_layout.addWidget(self.empty_frame, alignment=Qt.AlignmentFlag.AlignCenter)
+
+            # Métadonnées techniques sous l'image
+            self.meta_info_label = QLabel("PNG · 256×256 px · Correction d'erreur ECC M")
+            self.meta_info_label.setStyleSheet("font-size: 11px; color: #64748b; font-weight: 400;")
+            self.meta_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            qr_card_layout.addWidget(self.meta_info_label)
+
+            root_layout.addWidget(self.qr_card)
+
+            # ==========================================
+            # 4. BANNIÈRE TOAST INTERNE (Micro-feedback)
+            # ==========================================
+            self.toast_banner = QLabel("")
+            self.toast_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.toast_banner.setStyleSheet("""
+                background-color: rgba(16, 185, 129, 0.12);
+                border: 1px solid rgba(16, 185, 129, 0.28);
+                color: #34d399;
+                font-size: 12px;
+                font-weight: 600;
+                border-radius: 8px;
+                padding: 7px 12px;
+            """)
+            self.toast_banner.setVisible(False)
+            root_layout.addWidget(self.toast_banner)
+
+            # ==========================================
+            # 5. ACTIONS PRINCIPALES DU BAS
+            # ==========================================
             bottom_layout = QHBoxLayout()
             bottom_layout.setSpacing(10)
 
-            self.btn_copy = QPushButton("📋 Copier l'image")
-            self.btn_copy.setObjectName("btnPrimary")
-            self.btn_copy.setToolTip("Copier l'image du QR code dans le presse-papier (Ctrl+C / Entrée)")
+            # Bouton Primaire : Copier l'image
+            self.btn_copy = QPushButton("Copier l'image")
+            self.btn_copy.setProperty("class", "btnPrimary")
+            self.btn_copy.setIcon(create_svg_icon("copy", "#ffffff", 16))
+            self.btn_copy.setToolTip("Copier l'image PNG dans le presse-papier (Ctrl+C ou Entrée)")
             self.btn_copy.clicked.connect(self.copy_qr_image)
 
-            self.btn_save = QPushButton("💾 Enregistrer")
-            self.btn_save.setToolTip("Enregistrer le QR code sous forme d'image PNG (Ctrl+S)")
+            # Bouton Secondaire : Enregistrer
+            self.btn_save = QPushButton("Enregistrer")
+            self.btn_save.setProperty("class", "btnSecondary")
+            self.btn_save.setIcon(create_svg_icon("download", "#e2e8f0", 16))
+            self.btn_save.setToolTip("Enregistrer le fichier PNG (Ctrl+S)")
             self.btn_save.clicked.connect(self.save_qr_image)
-
-            self.btn_close = QPushButton("✕ Fermer")
-            self.btn_close.clicked.connect(self.close)
 
             bottom_layout.addWidget(self.btn_copy, 3)
             bottom_layout.addWidget(self.btn_save, 2)
-            bottom_layout.addWidget(self.btn_close, 1)
-            main_layout.addLayout(bottom_layout)
+            root_layout.addLayout(bottom_layout)
 
-            # Raccourcis clavier
+            # ==========================================
+            # RACCOURCIS CLAVIER
+            # ==========================================
             QShortcut(QKeySequence("Escape"), self, self.close)
             QShortcut(QKeySequence("Ctrl+S"), self, self.save_qr_image)
             QShortcut(QKeySequence("Ctrl+Return"), self, self.copy_qr_image)
             QShortcut(QKeySequence("Ctrl+Shift+C"), self, self.copy_qr_image)
 
-            # Initialisation avec le texte de départ
+            # Initialisation
             if start_text:
                 self.text_edit.setPlainText(start_text)
                 self.text_edit.selectAll()
             else:
-                self.update_qr("")
+                self.update_ui_state("")
 
         def on_text_changed(self):
             text = self.text_edit.toPlainText().strip()
             count = len(text)
             self.char_count_label.setText(f"{count} caractère{'s' if count > 1 else ''}")
-            self.update_qr(text)
 
-        def update_qr(self, text):
+            # Mise à jour du badge de type
+            icon_name, type_label, color = detect_content_type(text)
+            self.badge_type.setText(type_label)
+            self.badge_type.setStyleSheet(f"""
+                background-color: {color}18;
+                border: 1px solid {color}35;
+                color: {color};
+                font-size: 11px;
+                font-weight: 600;
+                border-radius: 4px;
+                padding: 2px 8px;
+            """)
+
+            self.update_ui_state(text)
+
+        def update_ui_state(self, text):
             if not text:
                 self.current_png_bytes = None
-                self.qr_label.setText("<i>En attente de texte...</i>\n\nÉcrivez ou collez du contenu\npour afficher le QR code")
-                self.qr_label.setStyleSheet("color: #6c7086; font-size: 12px; text-align: center;")
+                self.white_frame.setVisible(False)
+                self.empty_frame.setVisible(True)
+                self.meta_info_label.setVisible(False)
                 self.btn_copy.setEnabled(False)
                 self.btn_save.setEnabled(False)
                 return
@@ -289,18 +540,22 @@ def launch_gui(initial_text=""):
                 pixmap = QPixmap()
                 pixmap.loadFromData(png_bytes, "PNG")
                 scaled = pixmap.scaled(
-                    250, 250,
+                    230, 230,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation
                 )
-                self.qr_label.setPixmap(scaled)
-                self.qr_label.setStyleSheet("")
+                self.qr_image_label.setPixmap(scaled)
+                self.white_frame.setVisible(True)
+                self.empty_frame.setVisible(False)
+                self.meta_info_label.setVisible(True)
+                self.meta_info_label.setText(f"PNG · {pixmap.width()}×{pixmap.height()} px · Correction ECC M")
                 self.btn_copy.setEnabled(True)
                 self.btn_save.setEnabled(True)
             else:
                 self.current_png_bytes = None
-                self.qr_label.setText("⚠️ Impossible de générer\nle code QR pour ce contenu")
-                self.qr_label.setStyleSheet("color: #f38ba8; font-size: 12px;")
+                self.white_frame.setVisible(False)
+                self.empty_frame.setVisible(True)
+                self.meta_info_label.setVisible(False)
                 self.btn_copy.setEnabled(False)
                 self.btn_save.setEnabled(False)
 
@@ -315,14 +570,16 @@ def launch_gui(initial_text=""):
             self.text_edit.clear()
             self.text_edit.setFocus()
 
+        def show_toast(self, message):
+            self.toast_banner.setText(f"✓  {message}")
+            self.toast_banner.setVisible(True)
+            QTimer.singleShot(2600, lambda: self.toast_banner.setVisible(False))
+
         def copy_qr_image(self):
             if not self.current_png_bytes:
                 return
 
-            # Copier via wl-copy (Wayland)
             ok = copy_image_to_clipboard(self.current_png_bytes)
-
-            # Copier également via Qt Clipboard
             try:
                 img = QImage()
                 img.loadFromData(self.current_png_bytes, "PNG")
@@ -332,15 +589,8 @@ def launch_gui(initial_text=""):
                 pass
 
             if ok:
-                original_text = self.btn_copy.text()
-                self.btn_copy.setText("✓ Copié dans le presse-papier !")
-                self.btn_copy.setStyleSheet("background-color: #a6e3a1; color: #11111b; font-weight: bold;")
+                self.show_toast("Image copiée dans le presse-papier")
                 send_notification("QR Code copié", "L'image du QR code a été copiée dans votre presse-papier.")
-                QTimer.singleShot(1800, lambda: self.reset_copy_btn(original_text))
-
-        def reset_copy_btn(self, original_text):
-            self.btn_copy.setText(original_text)
-            self.btn_copy.setStyleSheet("")
 
         def save_qr_image(self):
             if not self.current_png_bytes:
@@ -364,27 +614,28 @@ def launch_gui(initial_text=""):
                 try:
                     with open(file_path, "wb") as f:
                         f.write(self.current_png_bytes)
-                    send_notification(
-                        "QR Code enregistré",
-                        f"Enregistré dans : {os.path.basename(file_path)}"
-                    )
+                    self.show_toast(f"Enregistré dans {os.path.basename(file_path)}")
+                    send_notification("QR Code enregistré", f"Enregistré dans : {os.path.basename(file_path)}")
                 except Exception as e:
                     send_notification("Erreur d'enregistrement", str(e), "dialog-error")
 
-    win = QRGeneratorWindow(initial_text)
+    win = QRStudioWindow(initial_text)
     win.show()
     sys.exit(app.exec())
 
+# ==========================================
+# POINT D'ENTRÉE PRINCIPAL
+# ==========================================
 def main():
     parser = argparse.ArgumentParser(
-        description="Générateur de Code QR pour Wayland / Hyprland",
+        description="Générateur de Code QR pour Wayland / Hyprland (UI/UX Pro Max)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemples :
-  qr-generator                      # Ouvre l'interface graphique (pré-remplie avec le presse-papier)
+  qr-generator                      # Ouvre l'interface Bento (auto-remplie avec le presse-papier)
   qr-generator "https://site.com"   # Ouvre l'interface avec ce lien
-  qr-generator --clip               # Mode CLI rapide : copie directement l'image du QR du presse-papier
-  qr-generator -o mon_qr.png "texte" # Enregistre directement le QR dans un fichier
+  qr-generator --clip               # Mode express : copie directement l'image du QR du presse-papier
+  qr-generator -o mon_qr.png "texte" # Enregistre directement dans un fichier PNG
         """
     )
     parser.add_argument("text", nargs="?", default="", help="Texte ou URL à encoder")
@@ -395,12 +646,10 @@ Exemples :
 
     args = parser.parse_args()
 
-    # Si mode --clip direct
     if args.clip:
         launch_cli_clip()
         return
 
-    # Si mode output fichier ou mode copy sans GUI
     if (args.output or args.copy) and not args.gui:
         target_text = args.text or get_clipboard_text()
         if not target_text:
@@ -424,7 +673,6 @@ Exemples :
                 sys.exit(1)
         return
 
-    # Par défaut : lancer l'interface graphique
     launch_gui(args.text)
 
 if __name__ == "__main__":
