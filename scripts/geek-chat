@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Lanceur interactif et CLI pour DarwinX, Geek & Scribe
+# Par défaut, utilise le moteur natif Ollama (/api/chat, think=off, mémoire de session active)
+# Utiliser --aichat pour forcer l'interface aichat (/v1/chat/completions)
+set -euo pipefail
+
+AGENT_NAME="$(basename "$0")"
+case "$AGENT_NAME" in
+    geek|geek-chat)
+        MODEL="geek:latest"
+        ;;
+    scribe|scribe-chat)
+        MODEL="scribe:latest"
+        ;;
+    *)
+        MODEL="darwinx:latest"
+        ;;
+esac
+
+if [ "${1:-}" = "--aichat" ]; then
+    shift
+    export AICHAT_CONFIG_DIR="${AICHAT_CONFIG_DIR:-$HOME/.config/aichat}"
+    AICHAT_BIN="${AICHAT_BIN:-$(command -v aichat || echo "$HOME/.local/bin/aichat")}"
+    exec "$AICHAT_BIN" -s temp -m "ollama:$MODEL" "$@"
+fi
+
+OLLAMA_AGENT="${OLLAMA_AGENT:-$(command -v ollama-agent || echo "/home/charles/Projects/Personal/Admin_OS/scripts/ollama-agent.py")}"
+exec "$OLLAMA_AGENT" -m "$MODEL" "$@"

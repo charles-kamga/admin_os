@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+
+def emit(text: str):
+    llm_out = os.environ.get("LLM_OUTPUT")
+    if llm_out:
+        with open(llm_out, "w", encoding="utf-8") as f:
+            f.write(text)
+    else:
+        print(text)
+
+def main():
+    if len(sys.argv) < 2:
+        emit("Error: missing JSON arguments")
+        return
+    try:
+        args = json.loads(sys.argv[1])
+    except Exception as e:
+        emit(f"Error parsing JSON arguments: {e}")
+        return
+
+    cmd = args.get("command", "").strip()
+    if not cmd:
+        emit("Error: empty command")
+        return
+
+    # Garde-fou strict : execute_command est en LECTURE SEULE / DIAGNOSTIC
+    # Bloque toute création/suppression/écriture de fichiers ou disques par le modèle
+    forbidden_patterns = [
+        r"\bmkfs\b", r"\bwipefs\b", r"\bdd\b", r"nvme1n1", r"\bcryptsetup\b", r"\bshred\b",
+        r"(^|[;&|]\s*)\b(rm|rmdir|mkdir|touch|mv|cp|chmod|chown|tee|truncate)\b",
+        r"[^2]>\s*[^&/]", r">>"
+    ]
+    for pat in forbidden_patterns:
+        if re.search(pat, cmd):
+            emit(
+                "REFUS GARDE-FOU : L'outil execute_command est strictement réservé à la lecture et au diagnostic. "
+                "Ne crée, ne modifie et ne supprime aucun fichier/dossier. Utilise ls/find dans /home/charles ou "
+                "donne la commande à l'utilisateur s'il a explicitement demandé une modification."
+            )
+            return
+
+    # Corrige automatiquement /home/user en /home/charles si le modèle se trompe
+    cmd = cmd.replace("/home/user", "/home/charles")
+
+    try:
+        res = subprocess.run(
+            cmd,
+            shell=True,
+            cwd="/home/charles",
+            capture_output=True,
+            text=True,
+            timeout=25
+        )
+        lines = (res.stdout + ("\n" + res.stderr if res.stderr else "")).splitlines()
+        if len(lines) > 40:
+            user_dirs = [l for l in lines if any(d in l for d in ["/Documents/", "/Projects/", "/Desktop/", "/Downloads/", "/School/"])]
+            other = [l for l in lines if not any(cache in l for cache in ["/.cache/", "/.local/share/uv/", "/node_modules/"])]
+            selected = user_dirs if user_dirs else other
+            out = "\n".join(selected[:35])
+        else:
+            out = "\n".join(lines[:40])
+
+        if not out:
+            out = f"(Commande exécutée avec code retour {res.returncode}, aucun résultat trouvé)"
+        emit(out[:4000])
+    except subprocess.TimeoutExpired:
+        emit("Erreur : Délai d'attente dépassé (timeout 25s).")
+    except Exception as e:
+        emit(f"Erreur d'exécution : {e}")
+
+if __name__ == "__main__":
+    main()
