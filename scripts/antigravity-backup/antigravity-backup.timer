@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Antigravity incremental backup daily at 20:00
+
+[Timer]
+OnCalendar=*-*-* 20:00:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

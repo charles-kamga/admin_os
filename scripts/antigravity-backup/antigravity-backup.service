@@ -1,0 +1,11 @@
+[Unit]
+Description=Antigravity Incremental Sync to Google Drive (every 10 min)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/backup_antigravity.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

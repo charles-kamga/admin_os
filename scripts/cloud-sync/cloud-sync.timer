@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Cloud Sync every 1 hour
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

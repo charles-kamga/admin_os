@@ -1,0 +1,29 @@
+# Filtres rclone pour ~/.gemini (ordre d'évaluation : première règle correspondante gagne)
+# 1. Exclusions prioritaires (économise > 3,15 Gio de builds, caches et binaires)
+- /antigravity/scratch/TestRNApp/**
+- /antigravity/scratch/hackathon_eval/**
+- **/node_modules/**
+- **/venv/**
+- **/.venv/**
+- **/.git/**
+- **/build/**
+- **/.gradle/**
+- **/dist/**
+- **/__pycache__/**
+- /antigravity/cache/**
+- /antigravity/bin/**
+- /antigravity/plugin_bin/**
+- /antigravity/plugin_data/*/bin/**
+- /antigravity/crashes/**
+- /antigravity/daemon/**
+- /antigravity/**/.system_generated/tasks/**
+- /config/plugins/**
+- *.db-shm
+- *.lock
+
+# 2. Inclusions autorisées sous ~/.gemini
++ /antigravity/**
++ /config/**
+
+# 3. Exclure tout autre fichier ou dossier éventuel à la racine de ~/.gemini
+- *

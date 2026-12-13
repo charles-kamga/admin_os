@@ -29,6 +29,9 @@ L'objectif de ce projet est de préparer une réinstallation propre du système 
    - L'agent n'exécute que des commandes de lecture/diagnostic sur le système hôte.
    - Toute création ou modification de fichier est **strictement cantonnée au répertoire `Admin_OS/`**.
    - Ne jamais modifier de fichier dans `/etc`, `/boot`, `/usr`, `/var`, `/home/charles` (hors `Admin_OS`).
+    - **Exceptions autorisées sur demande explicite de l'utilisateur** :
+     - Opérations Git dans `Admin_OS/` (`git add`, `git commit`, `git push`, `gh repo create`).
+     - Installation de scripts utilisateur dans `~/.local/bin/`, `~/.config/antigravity-backup/`, `~/.config/cloud-sync/`, `~/.config/systemd/user/` et gestion des unités via `systemctl --user`.
 
 2. **Sanctuarisation des Disques Physiques & Partitions**
    - **Interdiction absolue d'écrire sur `nvme1n1` et ses partitions**.

@@ -1,0 +1,8 @@
+# Exclusions rclone pour ~/Documents/Cloud
+node_modules/**
+.git/**
+venv/**
+.venv/**
+__pycache__/**
+*.tmp
+*.lock

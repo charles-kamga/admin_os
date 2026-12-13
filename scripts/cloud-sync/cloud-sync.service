@@ -1,0 +1,9 @@
+[Unit]
+Description=Cloud Sync to Google Drive (bandwidth-limited)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/sync_cloud.sh
+Nice=10
+IOSchedulingClass=idle
