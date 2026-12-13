@@ -23,3 +23,9 @@ Ce document capitalise les décisions d'architecture et les bonnes pratiques val
 - **Timeouts `rclone`** : les appels Google Drive peuvent prendre 10–15 s pour répondre ; utiliser `--contimeout 15s --timeout 60s`.
 - **Retrait du `client_id` partagé `rclone`** : Google/rclone retire le `client_id` partagé en 2026 ; configurer un `client_id` OAuth personnel pour éviter toute coupure.
 - **Nettoyage Drive** : utiliser `rclone deletefile ... --drive-use-trash=false` pour libérer immédiatement le quota, en veillant à ne pas supprimer la baseline (`antigravity_backup_2026-10-31.tar.gz`) tant que `--max-age` y fait référence.
+
+## 5. Architecture GitHub (`git@github.com:charles-kamga/admin_os.git`)
+- **`master`** : `AGENTS.md`, documentation/runbooks (`docs/`), scripts et unités systemd de sauvegarde (`scripts/antigravity-backup/`, `scripts/cloud-sync/`), `.gitignore` (excluant `backups/`, `test-configs/aichat/bin/` et les dépôts `.git` imbriqués `43PR-dotfiles/`).
+- **`feat/hyprland`** : scripts de déploiement/rollback Hyprland & 43PR et `test-configs/saved_43pr/`.
+- **`feat/ollama-aichat`** : `ollama-agent.py`, wrappers `*-chat`, `install-aichat.sh` et `test-configs/aichat/`.
+
