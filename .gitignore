@@ -3,6 +3,9 @@
 *.zip
 *.iso
 *.img
+backups/
+test-configs/43PR-dotfiles/
+test-configs/aichat/bin/
 
 # Ignorer strictement les clés privées et secrets accidentels
 *.gpg
