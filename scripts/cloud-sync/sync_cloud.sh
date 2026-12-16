@@ -52,13 +52,16 @@ fi
 RCLONE_ARGS=(
     --bind 0.0.0.0
     --bwlimit "$BWLIMIT"
+    --tpslimit 2
+    --tpslimit-burst 2
     --fast-list
     --transfers 2
-    --checkers 4
+    --checkers 2
     --contimeout 15s
     --timeout 60s
-    --retries 2
-    --low-level-retries 5
+    --retries 5
+    --retries-sleep 30s
+    --low-level-retries 10
     --log-file="$LOG_FILE"
     --log-level=INFO
     --stats=10s

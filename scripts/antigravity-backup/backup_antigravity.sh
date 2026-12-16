@@ -123,17 +123,20 @@ fi
 if ! rclone copy "$GEMINI_DIR" "$REMOTE_CURRENT" \
     --bind 0.0.0.0 \
     --bwlimit "$BWLIMIT" \
+    --tpslimit 2 \
+    --tpslimit-burst 2 \
     --max-age "$BASELINE_CUTOFF" \
     --filter-from "$EXCLUDE_FILE" \
     --backup-dir "$REMOTE_HISTORY" \
     --local-no-check-updated \
     --fast-list \
     --transfers 2 \
-    --checkers 4 \
+    --checkers 2 \
     --contimeout 15s \
     --timeout 60s \
-    --retries 2 \
-    --low-level-retries 5 \
+    --retries 5 \
+    --retries-sleep 30s \
+    --low-level-retries 10 \
     --stats 10s \
     --stats-one-line \
     --log-file="$LOG_FILE" \
